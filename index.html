@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MH Cockpit — CRM Leads Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0c0f14;--surface:#13161d;--surface2:#1a1e27;--surface3:#222730;
+  --border:#2a2f3a;--border-light:#363c4a;
+  --text:#e8eaed;--text-dim:#8b919e;--text-muted:#5c6270;
+  --accent:#3b82f6;--accent-dim:#1e3a5f;
+  --green:#22c55e;--green-dim:#0d3d1f;
+  --amber:#f59e0b;--amber-dim:#4a3000;
+  --red:#ef4444;--red-dim:#4a1010;
+  --purple:#a78bfa;--purple-dim:#2d1f5e;
+  --cyan:#06b6d4;--cyan-dim:#0a3340;
+  --rose:#fb7185;--rose-dim:#4a1525;
+  --orange:#fb923c;
+  --font-body:'DM Sans',system-ui,sans-serif;
+  --font-display:'Instrument Serif',Georgia,serif;
+  --radius:8px;
+}
+html{font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+.app{max-width:1440px;margin:0 auto;padding:24px 28px 60px}
+
+/* HEADER */
+.header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:32px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+.header h1{font-family:var(--font-display);font-size:2rem;font-weight:400;letter-spacing:-.01em;color:var(--text)}
+.header h1 span{color:var(--accent);font-style:italic}
+.header-meta{text-align:right;color:var(--text-dim);font-size:.8rem}
+.header-meta strong{color:var(--text);font-weight:600}
+
+/* TABS */
+.tabs{display:flex;gap:4px;margin-bottom:28px;background:var(--surface);border-radius:10px;padding:4px;border:1px solid var(--border);overflow-x:auto;flex-wrap:nowrap}
+.tab{padding:9px 18px;border-radius:7px;cursor:pointer;font-size:.82rem;font-weight:500;color:var(--text-dim);transition:all .2s;white-space:nowrap;user-select:none;border:1px solid transparent}
+.tab:hover{color:var(--text);background:var(--surface2)}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* KPI STRIP */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:28px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi.blue::before{background:var(--accent)}.kpi.green::before{background:var(--green)}.kpi.amber::before{background:var(--amber)}.kpi.red::before{background:var(--red)}.kpi.purple::before{background:var(--purple)}.kpi.cyan::before{background:var(--cyan)}.kpi.rose::before{background:var(--rose)}
+.kpi-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;font-weight:600}
+.kpi-value{font-size:1.7rem;font-weight:700;letter-spacing:-.02em}
+.kpi-sub{font-size:.72rem;color:var(--text-dim);margin-top:4px}
+
+/* GRID */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.full-width{grid-column:1/-1}
+@media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+/* CARD */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;position:relative}
+.card-title{font-size:.82rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.card-title .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.card-title .dot.blue{background:var(--accent)}.card-title .dot.green{background:var(--green)}.card-title .dot.amber{background:var(--amber)}.card-title .dot.red{background:var(--red)}.card-title .dot.purple{background:var(--purple)}.card-title .dot.cyan{background:var(--cyan)}.card-title .dot.rose{background:var(--rose)}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;overflow-y:auto;max-height:420px}
+.tbl-wrap::-webkit-scrollbar{width:5px;height:5px}
+.tbl-wrap::-webkit-scrollbar-track{background:var(--surface2)}
+.tbl-wrap::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:4px}
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+thead{position:sticky;top:0;z-index:2}
+th{background:var(--surface2);color:var(--text-dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:.7rem;padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text);white-space:nowrap}
+tr:hover td{background:var(--surface2)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 8px;border-radius:4px;font-size:.68rem;font-weight:600;letter-spacing:.02em}
+.badge-green{background:var(--green-dim);color:var(--green)}
+.badge-amber{background:var(--amber-dim);color:var(--amber)}
+.badge-red{background:var(--red-dim);color:var(--red)}
+.badge-blue{background:var(--accent-dim);color:var(--accent)}
+.badge-purple{background:var(--purple-dim);color:var(--purple)}
+.badge-cyan{background:var(--cyan-dim);color:var(--cyan)}
+.badge-rose{background:var(--rose-dim);color:var(--rose)}
+
+/* BARS */
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.bar-label{width:130px;font-size:.75rem;color:var(--text-dim);text-align:right;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{flex:1;height:22px;background:var(--surface2);border-radius:3px;overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:3px;transition:width .6s ease;display:flex;align-items:center;padding:0 8px;font-size:.68rem;font-weight:600;color:#fff;min-width:fit-content}
+.bar-value{width:55px;font-size:.75rem;color:var(--text);text-align:right;font-weight:600;font-variant-numeric:tabular-nums;flex-shrink:0}
+
+/* CHART */
+.chart-container{position:relative;width:100%;height:300px}
+.chart-container.tall{height:380px}
+.chart-container.short{height:240px}
+
+/* SECTION DIVIDER */
+.section-divider{margin:36px 0 24px;padding-bottom:8px;border-bottom:1px solid var(--border);display:flex;align-items:baseline;gap:12px}
+.section-divider h2{font-family:var(--font-display);font-size:1.4rem;font-weight:400}
+.section-divider .count{font-size:.78rem;color:var(--text-dim)}
+
+/* PANEL TOGGLE */
+.panel{display:none}.panel.active{display:block}
+
+/* PROGRESS RING */
+.conversion-pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 12px 4px 6px;font-size:.75rem;font-weight:600}
+.conversion-pill .ring{width:28px;height:28px}
+
+/* PRINT */
+@media print{
+  body{background:#fff;color:#111}
+  .tabs{display:none}
+  .panel{display:block!important}
+  .card{break-inside:avoid;border-color:#ddd}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="header">
+  <div>
+    <h1>CRM Leads <span>Dashboard</span></h1>
+    <div style="color:var(--text-dim);font-size:.78rem;margin-top:4px">MH Cockpit Global &mdash; Chairman's Review</div>
+  </div>
+  <div class="header-meta">
+    <div>Report Generated: <strong>12 May 2026</strong></div>
+    <div style="margin-top:2px">Data Period: <strong>Jan 2025 &ndash; May 2026</strong></div>
+  </div>
+</div>
+
+<div class="tabs" id="tabs">
+  <div class="tab active" data-tab="overview">Overview</div>
+  <div class="tab" data-tab="stages">Lead Stages</div>
+  <div class="tab" data-tab="counsellors">Counsellor Performance</div>
+  <div class="tab" data-tab="courses">Course Distribution</div>
+  <div class="tab" data-tab="colleges">College Distribution</div>
+  <div class="tab" data-tab="admissions">Admissions</div>
+  <div class="tab" data-tab="trends">Monthly Trends</div>
+</div>
+
+<div id="panels"></div>
+</div>
+
+<script>
+// ============ DATA ============
+const D = {
+  total: 11734,
+  totalAdmissions: 1009,
+  totalProspects: 719,
+  totalCounsellingDone: 456,
+  totalNotInterested: 3743,
+  totalUntouched: 432,
+  uniqueCourses: 21,
+  uniqueOwners: 18,
+  uniqueStates: 32,
+  leadMonthsCount: 17,
+  admissionMonthsCount: 17,
+
+  stages: {"Not Interested":3743,"No Answered":2378,"First Call":1628,"Prospects":719,"2025 Enrolled":527,"Admission Fee Paid":482,"Counselling Done":456,"Untouched":432,"Next Year Lead":349,"FollowUp":341,"Qualified":339,"Duplicate Entry":157,"NRI":82,"Positives":47,"3":32,"Job Enquiry":15,"Moved to Other University":6,"Cancellations":1},
+
+  substages: {"First Call":3374,"NA":1882,"DNP 07 days":1538,"Call back":963,"Not able Connect":381,"Yet to Confirm":368,"Disqualified":344,"After Results":309,"Fully Paid":261,"Number Not in Use":256,"Counseling Scheduled":250,"2027":241,"Wrong Number":224,"Partly Paid":221,"Counselling Done":205},
+
+  courses: {"Course Not Available":3123,"BSc. Aviation":2920,"BBA Aviation Management":1678,"Commercial Pilot License":1106,"BSc. Aeronautical Science":691,"B.TECH Robotics & AI":552,"MBA Aviation Management":446,"Certificate in Airport Management":356,"BCA with Cloud Computing":220,"BSc. CS with AI & DS":144,"Private Pilot License":119,"DGCA Ground Class":76,"Certificate in Cabin Crew":72,"Airline Transport Pilot License":61,"BSc. CS with AI & ML":57,"Cabin Crew Training":31,"BTech Aeronautical Engineering":27,"Type Rating":21,"BCA with AI and DS":14,"BSc. Computer Science with Full Stack Development":13,"DGCA License Conversion":5,"BBA Aviation and Ground Handling":2},
+
+  owners: {"Ashwin Davidraj":1783,"Naveen Kumar":1144,"Vivian J John":1059,"Aishwarya U":1043,"Qurrath Yoosuf M":898,"Vanaja R":883,"Alfalah S":882,"Kavya":880,"Shuba Santhine":778,"Mehra Salman":708,"Suhas gk":542,"Shanmati":396,"Nandhini Pandian":268,"Mouli Vikram":195,"Hritik Kataria":173,"Harivaradhan KM":50,"Meghana S":48,"Unassigned":4},
+
+  states: {"Tamil Nadu":6896,"State Not Available":3431,"Karnataka":429,"Kerala":161,"Andhra Pradesh":160,"Maharashtra":129,"Telangana":125,"Uttar Pradesh":63,"West Bengal":41,"Bihar":36,"Gujarat":30,"Rajasthan":28,"Madhya Pradesh":28,"Delhi":27,"Odisha":21,"Puducherry":20,"Jharkhand":18,"Assam":16,"Punjab":14,"Jammu and Kashmir":11},
+
+  colleges: {"Vels (Cockpit)":7390,"CPL Program":1131,"Alliance University":962,"Vels (Cognition)":664,"Bharath Institute":638,"Other":417,"Crescent University":233,"Kalasalingam University":133,"Sanskriti University":118,"Outbound":48},
+
+  campaignSources: {"Facebook":4647,"Outbound":3523,"Vels":1840,"Alliance":287,"Website":210,"Walkin":153,"Consultancy":144,"Social":121,"Inbound Call":113,"whatsapp":94},
+
+  monthlyLeads: {"01/2025":37,"02/2025":75,"03/2025":82,"04/2025":171,"05/2025":183,"06/2025":89,"07/2025":58,"08/2025":20,"09/2025":12,"10/2025":1335,"11/2025":2937,"12/2025":1098,"01/2026":580,"02/2026":891,"03/2026":1508,"04/2026":2002,"05/2026":656},
+  monthlyAdmissions: {"01/2025":37,"02/2025":50,"03/2025":51,"04/2025":123,"05/2025":154,"06/2025":56,"07/2025":41,"08/2025":9,"09/2025":7,"10/2025":5,"11/2025":24,"12/2025":21,"01/2026":36,"02/2026":54,"03/2026":125,"04/2026":170,"05/2026":46},
+
+  admissionCourses: {"BSc. Aviation":351,"BBA Aviation Management":316,"BSc. Aeronautical Science":145,"BCA with Cloud Computing":63,"MBA Aviation Management":34,"B.TECH Robotics & AI":25,"BSc. CS with AI & DS":22,"Commercial Pilot License":16,"Certificate in Airport Management":15,"BSc. Computer Science with Full Stack Development":13,"BSc. CS with AI & ML":7,"Certificate in Cabin Crew":1,"Course Not Available":1},
+
+  admissionOwners: {"Naveen Kumar":254,"Aishwarya U":232,"Ashwin Davidraj":138,"Vanaja R":103,"Mehra Salman":76,"Alfalah S":71,"Kavya":51,"Shuba Santhine":38,"Vivian J John":32,"Suhas gk":11,"Shanmati":1,"Mouli Vikram":1,"Nandhini Pandian":1},
+
+  admissionColleges: {"Vels (Cockpit)":734,"Vels (Cognition)":68,"Alliance University":57,"Crescent University":47,"Bharath Institute":46,"CPL Program":28,"Other":21,"Outbound":7,"Kalasalingam University":1},
+
+  ownerStages: {"Ashwin Davidraj":{"Counselling Done":137,"First Call":244,"No Answered":472,"Untouched":14,"Admission Fee Paid":98,"Not Interested":387,"Next Year Lead":61,"FollowUp":51,"Positives":18,"Duplicate Entry":53,"NRI":33,"Job Enquiry":5,"Cancellations":1,"Prospects":10,"Qualified":159,"2025 Enrolled":40},"Naveen Kumar":{"Untouched":90,"No Answered":108,"Not Interested":288,"FollowUp":94,"First Call":83,"Admission Fee Paid":98,"Counselling Done":90,"Positives":20,"Duplicate Entry":17,"Prospects":20,"Next Year Lead":33,"Qualified":27,"NRI":19,"Moved to Other University":1,"2025 Enrolled":156},"Vivian J John":{"No Answered":245,"Untouched":8,"Counselling Done":62,"First Call":291,"Not Interested":237,"FollowUp":54,"Next Year Lead":22,"Admission Fee Paid":32,"Qualified":22,"NRI":5,"Prospects":75,"Job Enquiry":2,"Duplicate Entry":3,"Positives":1},"Aishwarya U":{"Untouched":5,"First Call":211,"No Answered":18,"Counselling Done":28,"Duplicate Entry":16,"Next Year Lead":55,"FollowUp":12,"Positives":6,"Not Interested":449,"Admission Fee Paid":68,"NRI":3,"Qualified":6,"Moved to Other University":2,"2025 Enrolled":164},"Qurrath Yoosuf M":{"Not Interested":312,"Next Year Lead":7,"Duplicate Entry":2,"Prospects":245,"No Answered":287,"Qualified":7,"First Call":38},"Vanaja R":{"Admission Fee Paid":5,"Not Interested":570,"No Answered":94,"Duplicate Entry":9,"Next Year Lead":48,"Moved to Other University":2,"NRI":5,"Prospects":33,"First Call":19,"2025 Enrolled":98},"Alfalah S":{"Untouched":9,"No Answered":189,"First Call":191,"Admission Fee Paid":70,"Counselling Done":79,"Not Interested":182,"FollowUp":25,"Next Year Lead":16,"Duplicate Entry":14,"2025 Enrolled":1,"Prospects":63,"Qualified":24,"Positives":2,"NRI":17},"Kavya":{"Untouched":2,"Counselling Done":39,"First Call":191,"No Answered":365,"Not Interested":143,"Admission Fee Paid":51,"Duplicate Entry":24,"Next Year Lead":4,"Job Enquiry":6,"FollowUp":10,"Moved to Other University":1,"3":32,"Prospects":12},"Shuba Santhine":{"No Answered":291,"First Call":215,"Not Interested":142,"Admission Fee Paid":38,"Duplicate Entry":8,"FollowUp":44,"Next Year Lead":9,"Qualified":6,"Prospects":24,"Job Enquiry":1},"Mehra Salman":{"Next Year Lead":51,"No Answered":127,"Not Interested":357,"Duplicate Entry":5,"Admission Fee Paid":8,"Prospects":80,"First Call":12,"2025 Enrolled":68},"Suhas gk":{"Untouched":7,"No Answered":32,"Not Interested":425,"Counselling Done":17,"First Call":12,"FollowUp":20,"Admission Fee Paid":11,"Next Year Lead":18},"Shanmati":{"Untouched":292,"First Call":29,"FollowUp":27,"No Answered":38,"Not Interested":2,"Admission Fee Paid":1,"Next Year Lead":5,"Duplicate Entry":1,"Job Enquiry":1},"Nandhini Pandian":{"Not Interested":110,"Admission Fee Paid":1,"No Answered":24,"Duplicate Entry":1,"Prospects":69,"Next Year Lead":10,"Qualified":32,"First Call":21},"Mouli Vikram":{"No Answered":65,"Not Interested":31,"First Call":20,"Admission Fee Paid":1,"Duplicate Entry":2,"Prospects":68,"FollowUp":2,"Qualified":6},"Hritik Kataria":{"No Answered":23,"Not Interested":81,"First Call":51,"FollowUp":2,"Counselling Done":4,"Next Year Lead":10,"Prospects":1,"Duplicate Entry":1},"Harivaradhan KM":{"Untouched":1,"Qualified":49},"Meghana S":{"Not Interested":27,"Prospects":19,"Qualified":1,"Duplicate Entry":1},"Unassigned":{"Untouched":4}},
+
+  collegeStages: {"Vels (Cockpit)":{"Untouched":156,"First Call":828,"Counselling Done":254,"No Answered":1501,"Not Interested":2586,"Admission Fee Paid":340,"Duplicate Entry":66,"FollowUp":161,"Next Year Lead":166,"Positives":33,"Prospects":524,"Moved to Other University":4,"Qualified":309,"2025 Enrolled":394,"Job Enquiry":7,"3":14,"NRI":47},"CPL Program":{"Untouched":100,"First Call":224,"Next Year Lead":70,"FollowUp":49,"Counselling Done":59,"No Answered":265,"Not Interested":198,"Admission Fee Paid":23,"Duplicate Entry":7,"Qualified":9,"NRI":20,"Job Enquiry":4,"3":7,"Prospects":83,"Cancellations":1,"Positives":7,"2025 Enrolled":5},"Alliance University":{"Untouched":13,"First Call":91,"No Answered":77,"Duplicate Entry":11,"Next Year Lead":41,"Not Interested":559,"Counselling Done":41,"FollowUp":22,"Positives":1,"Admission Fee Paid":57,"3":1,"Prospects":35,"NRI":11,"Qualified":1,"Moved to Other University":1},"Vels (Cognition)":{"Untouched":23,"First Call":115,"No Answered":152,"Admission Fee Paid":15,"Counselling Done":43,"Duplicate Entry":2,"FollowUp":42,"Positives":5,"Not Interested":154,"Next Year Lead":11,"Qualified":10,"3":10,"Prospects":29,"2025 Enrolled":53},"Bharath Institute":{"Untouched":9,"No Answered":179,"Counselling Done":38,"First Call":201,"Not Interested":76,"FollowUp":26,"Next Year Lead":18,"Admission Fee Paid":27,"Qualified":5,"NRI":1,"Job Enquiry":1,"Prospects":37,"2025 Enrolled":19,"Positives":1},"Other":{"Untouched":57,"Counselling Done":15,"FollowUp":12,"No Answered":71,"First Call":76,"Duplicate Entry":56,"Not Interested":80,"Job Enquiry":1,"Next Year Lead":12,"Admission Fee Paid":14,"Prospects":9,"NRI":3,"Moved to Other University":1,"Qualified":3,"2025 Enrolled":7},"Crescent University":{"Untouched":3,"Counselling Done":4,"No Answered":82,"Admission Fee Paid":3,"First Call":41,"Not Interested":16,"FollowUp":14,"Duplicate Entry":1,"Next Year Lead":22,"Job Enquiry":1,"Qualified":1,"2025 Enrolled":44,"Prospects":1},"Kalasalingam University":{"Untouched":65,"No Answered":33,"Not Interested":3,"FollowUp":13,"First Call":16,"Admission Fee Paid":1,"Job Enquiry":1,"Next Year Lead":1},"Sanskriti University":{"Untouched":1,"No Answered":14,"First Call":32,"Not Interested":60,"FollowUp":2,"Counselling Done":2,"Next Year Lead":7},"Outbound":{"Untouched":5,"Duplicate Entry":14,"First Call":4,"Not Interested":11,"No Answered":4,"Next Year Lead":1,"Admission Fee Paid":2,"Prospects":1,"2025 Enrolled":5,"Qualified":1}},
+
+  followupCounts: {"Ashwin Davidraj":6928,"Vivian J John":5897,"Naveen Kumar":5768,"Alfalah S":4478,"Kavya":4361,"Suhas gk":3814,"Shuba Santhine":3671,"Aishwarya U":3375,"Qurrath Yoosuf M":3078,"Hritik Kataria":2486,"Vanaja R":2319,"Mehra Salman":1552,"Mouli Vikram":1338,"Nandhini Pandian":1019,"Harivaradhan KM":270,"Shanmati":93,"Meghana S":73}
+};
+
+// ============ HELPERS ============
+const fmt = n => n.toLocaleString('en-IN');
+const pct = (n,t) => t ? ((n/t)*100).toFixed(1)+'%' : '0%';
+const COLORS = {
+  blue:'#3b82f6',green:'#22c55e',amber:'#f59e0b',red:'#ef4444',
+  purple:'#a78bfa',cyan:'#06b6d4',rose:'#fb7185',orange:'#fb923c',
+  teal:'#14b8a6',indigo:'#818cf8',lime:'#84cc16',fuchsia:'#d946ef',
+  sky:'#38bdf8',emerald:'#34d399',slate:'#94a3b8',pink:'#f472b6',
+  yellow:'#facc15',stone:'#a8a29e'
+};
+const PAL = Object.values(COLORS);
+const stageColor = s => {
+  const m = {'2025 Enrolled':COLORS.green,'Admission Fee Paid':COLORS.emerald,'Counselling Done':COLORS.cyan,'Prospects':COLORS.blue,'Qualified':COLORS.indigo,'First Call':COLORS.amber,'FollowUp':COLORS.orange,'No Answered':COLORS.rose,'Not Interested':COLORS.red,'Untouched':COLORS.slate,'Next Year Lead':COLORS.purple,'Positives':COLORS.teal,'Duplicate Entry':COLORS.stone,'NRI':COLORS.fuchsia};
+  return m[s]||COLORS.slate;
+};
+const charts = [];
+
+function destroyCharts(){charts.forEach(c=>{try{c.destroy()}catch(e){}});charts.length=0}
+
+Chart.defaults.color = '#8b919e';
+Chart.defaults.borderColor = '#2a2f3a';
+Chart.defaults.font.family = "'DM Sans',system-ui,sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+Chart.defaults.plugins.legend.labels.padding = 12;
+
+function makeChart(id,cfg){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const c = new Chart(el, cfg);
+  charts.push(c);
+  return c;
+}
+
+// ============ TAB SYSTEM ============
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+tab));
+  destroyCharts();
+  if(tab==='overview') renderOverview();
+  if(tab==='stages') renderStages();
+  if(tab==='counsellors') renderCounsellors();
+  if(tab==='courses') renderCourses();
+  if(tab==='colleges') renderColleges();
+  if(tab==='admissions') renderAdmissions();
+  if(tab==='trends') renderTrends();
+}
+
+document.getElementById('tabs').addEventListener('click',e=>{
+  const t = e.target.closest('.tab');
+  if(t) switchTab(t.dataset.tab);
+});
+
+// ============ PANEL BUILDERS ============
+function buildPanels(){
+  const container = document.getElementById('panels');
+  container.innerHTML = `
+    <div class="panel active" id="panel-overview"></div>
+    <div class="panel" id="panel-stages"></div>
+    <div class="panel" id="panel-counsellors"></div>
+    <div class="panel" id="panel-courses"></div>
+    <div class="panel" id="panel-colleges"></div>
+    <div class="panel" id="panel-admissions"></div>
+    <div class="panel" id="panel-trends"></div>
+  `;
+}
+
+// ============ OVERVIEW ============
+function renderOverview(){
+  const p = document.getElementById('panel-overview');
+  const convRate = ((D.totalAdmissions/D.total)*100).toFixed(1);
+  const counsellingRate = ((D.totalCounsellingDone/D.total)*100).toFixed(1);
+  const notIntRate = ((D.totalNotInterested/D.total)*100).toFixed(1);
+
+  p.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi blue"><div class="kpi-label">Total Leads</div><div class="kpi-value">${fmt(D.total)}</div><div class="kpi-sub">Across ${D.leadMonthsCount} months</div></div>
+      <div class="kpi green"><div class="kpi-label">Total Admissions</div><div class="kpi-value">${fmt(D.totalAdmissions)}</div><div class="kpi-sub">${convRate}% conversion rate</div></div>
+      <div class="kpi cyan"><div class="kpi-label">Counselling Done</div><div class="kpi-value">${fmt(D.totalCounsellingDone)}</div><div class="kpi-sub">${counsellingRate}% of leads</div></div>
+      <div class="kpi purple"><div class="kpi-label">Prospects</div><div class="kpi-value">${fmt(D.totalProspects)}</div><div class="kpi-sub">Active pipeline</div></div>
+      <div class="kpi amber"><div class="kpi-label">Untouched</div><div class="kpi-value">${fmt(D.totalUntouched)}</div><div class="kpi-sub">Pending first contact</div></div>
+      <div class="kpi red"><div class="kpi-label">Not Interested</div><div class="kpi-value">${fmt(D.totalNotInterested)}</div><div class="kpi-sub">${notIntRate}% of leads</div></div>
+      <div class="kpi rose"><div class="kpi-label">Courses Offered</div><div class="kpi-value">${D.uniqueCourses}</div><div class="kpi-sub">Active programs</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot blue"></span>Lead Stage Distribution</div>
+        <div class="chart-container"><canvas id="ov-stages"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot green"></span>Campaign Source Breakdown</div>
+        <div class="chart-container"><canvas id="ov-sources"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot amber"></span>Top Courses by Lead Volume</div>
+        <div class="chart-container tall"><canvas id="ov-courses"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot purple"></span>Geographic Distribution (Top 10 States)</div>
+        <div class="chart-container tall"><canvas id="ov-states"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot cyan"></span>Leads vs Admissions — Monthly Trend</div>
+        <div class="chart-container"><canvas id="ov-trend"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot rose"></span>College-wise Lead Share</div>
+        <div class="chart-container"><canvas id="ov-colleges"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  // Stage donut
+  const stageEntries = Object.entries(D.stages).filter(([k])=>!['3','Job Enquiry','Moved to Other University','Cancellations'].includes(k));
+  makeChart('ov-stages',{
+    type:'doughnut',
+    data:{labels:stageEntries.map(e=>e[0]),datasets:[{data:stageEntries.map(e=>e[1]),backgroundColor:stageEntries.map(e=>stageColor(e[0])),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{position:'right',labels:{font:{size:10},padding:8}}}}
+  });
+
+  // Sources bar
+  const srcE = Object.entries(D.campaignSources);
+  makeChart('ov-sources',{
+    type:'bar',
+    data:{labels:srcE.map(e=>e[0]),datasets:[{data:srcE.map(e=>e[1]),backgroundColor:PAL.slice(0,srcE.length),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{display:false}}}}
+  });
+
+  // Courses
+  const courseE = Object.entries(D.courses).filter(([k])=>k!=='Course Not Available').slice(0,10);
+  makeChart('ov-courses',{
+    type:'bar',
+    data:{labels:courseE.map(e=>e[0]),datasets:[{data:courseE.map(e=>e[1]),backgroundColor:COLORS.blue,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+
+  // States
+  const stateE = Object.entries(D.states).filter(([k])=>k!=='State Not Available').slice(0,10);
+  makeChart('ov-states',{
+    type:'bar',
+    data:{labels:stateE.map(e=>e[0]),datasets:[{data:stateE.map(e=>e[1]),backgroundColor:COLORS.purple,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+
+  // Trend
+  const months = Object.keys(D.monthlyLeads);
+  const monthLabels = months.map(m=>{const[mm,yy]=m.split('/');const mn=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mm)];return mn+" '"+yy.slice(2)});
+  makeChart('ov-trend',{
+    type:'line',
+    data:{labels:monthLabels,datasets:[
+      {label:'Leads',data:months.map(m=>D.monthlyLeads[m]||0),borderColor:COLORS.blue,backgroundColor:COLORS.blue+'20',fill:true,tension:.3,pointRadius:3},
+      {label:'Admissions',data:months.map(m=>D.monthlyAdmissions[m]||0),borderColor:COLORS.green,backgroundColor:COLORS.green+'20',fill:true,tension:.3,pointRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{color:'#1a1e27'}}}}
+  });
+
+  // College pie
+  const colE = Object.entries(D.colleges);
+  makeChart('ov-colleges',{
+    type:'doughnut',
+    data:{labels:colE.map(e=>e[0]),datasets:[{data:colE.map(e=>e[1]),backgroundColor:PAL.slice(0,colE.length),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'50%',plugins:{legend:{position:'right',labels:{font:{size:10},padding:8}}}}
+  });
+}
+
+// ============ STAGES ============
+function renderStages(){
+  const p = document.getElementById('panel-stages');
+  const stageEntries = Object.entries(D.stages);
+  const subE = Object.entries(D.substages);
+  const maxStage = Math.max(...stageEntries.map(e=>e[1]));
+
+  let barsHtml = stageEntries.map(([k,v])=>{
+    const w = (v/maxStage*100).toFixed(1);
+    return `<div class="bar-row"><div class="bar-label">${k}</div><div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${stageColor(k)}">${fmt(v)}</div></div><div class="bar-value">${pct(v,D.total)}</div></div>`;
+  }).join('');
+
+  p.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi blue"><div class="kpi-label">Total Stages</div><div class="kpi-value">${stageEntries.length}</div><div class="kpi-sub">Unique lead stages</div></div>
+      <div class="kpi green"><div class="kpi-label">Admitted (Enrolled + Fee Paid)</div><div class="kpi-value">${fmt(D.totalAdmissions)}</div><div class="kpi-sub">${pct(D.totalAdmissions,D.total)} of total</div></div>
+      <div class="kpi amber"><div class="kpi-label">In Pipeline</div><div class="kpi-value">${fmt(D.totalCounsellingDone+D.totalProspects+D.stages['Qualified']+D.stages['FollowUp']+D.stages['Positives'])}</div><div class="kpi-sub">Active leads being worked</div></div>
+      <div class="kpi red"><div class="kpi-label">Dropped / Lost</div><div class="kpi-value">${fmt(D.totalNotInterested+D.stages['No Answered'])}</div><div class="kpi-sub">${pct(D.totalNotInterested+D.stages['No Answered'],D.total)} of total</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot blue"></span>Lead Stage Breakdown</div>
+        ${barsHtml}
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot amber"></span>Lead Sub-Stage Distribution</div>
+        <div class="chart-container tall"><canvas id="st-sub"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="card-title"><span class="dot green"></span>Stage Funnel — From Lead to Admission</div>
+      <div class="chart-container" style="height:260px"><canvas id="st-funnel"></canvas></div>
+    </div>
+  `;
+
+  // Sub-stages horizontal bar
+  makeChart('st-sub',{
+    type:'bar',
+    data:{labels:subE.map(e=>e[0]),datasets:[{data:subE.map(e=>e[1]),backgroundColor:PAL.slice(0,subE.length),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+
+  // Funnel
+  const funnelStages = ['Untouched','First Call','FollowUp','Counselling Done','Prospects','Qualified','Admission Fee Paid','2025 Enrolled'];
+  const funnelData = funnelStages.map(s=>D.stages[s]||0);
+  makeChart('st-funnel',{
+    type:'bar',
+    data:{labels:funnelStages,datasets:[{data:funnelData,backgroundColor:funnelStages.map(s=>stageColor(s)),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'#1a1e27'}}}}
+  });
+}
+
+// ============ COUNSELLORS ============
+function renderCounsellors(){
+  const p = document.getElementById('panel-counsellors');
+  const ownerE = Object.entries(D.owners);
+  const admE = Object.entries(D.admissionOwners);
+  const followE = Object.entries(D.followupCounts);
+
+  let tableRows = ownerE.map(([name,total])=>{
+    const adm = D.admissionOwners[name]||0;
+    const conv = total>0?((adm/total)*100).toFixed(1):'0.0';
+    const fu = D.followupCounts[name]||0;
+    const avgFu = total>0?(fu/total).toFixed(1):'0';
+    const stages = D.ownerStages[name]||{};
+    const cd = stages['Counselling Done']||0;
+    const ni = stages['Not Interested']||0;
+    const ut = stages['Untouched']||0;
+    const na = stages['No Answered']||0;
+    const convBadge = parseFloat(conv)>=15?'badge-green':parseFloat(conv)>=5?'badge-amber':'badge-red';
+    return `<tr>
+      <td style="font-weight:600">${name}</td>
+      <td class="num">${fmt(total)}</td>
+      <td class="num"><span class="badge badge-green">${fmt(adm)}</span></td>
+      <td class="num"><span class="badge ${convBadge}">${conv}%</span></td>
+      <td class="num">${fmt(cd)}</td>
+      <td class="num">${fmt(ni)}</td>
+      <td class="num">${fmt(na)}</td>
+      <td class="num">${fmt(ut)}</td>
+      <td class="num">${fmt(fu)}</td>
+      <td class="num">${avgFu}</td>
+    </tr>`;
+  }).join('');
+
+  p.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi blue"><div class="kpi-label">Total Counsellors</div><div class="kpi-value">${D.uniqueOwners}</div><div class="kpi-sub">Active team members</div></div>
+      <div class="kpi green"><div class="kpi-label">Top Converter</div><div class="kpi-value" style="font-size:1.2rem">Naveen Kumar</div><div class="kpi-sub">254 admissions (22.2%)</div></div>
+      <div class="kpi amber"><div class="kpi-label">Most Leads Handled</div><div class="kpi-value" style="font-size:1.2rem">Ashwin Davidraj</div><div class="kpi-sub">1,783 leads assigned</div></div>
+      <div class="kpi cyan"><div class="kpi-label">Highest Follow-ups</div><div class="kpi-value" style="font-size:1.2rem">Ashwin Davidraj</div><div class="kpi-sub">6,928 total follow-ups</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="dot blue"></span>Counsellor Performance Matrix</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Counsellor</th><th class="num">Leads</th><th class="num">Admissions</th><th class="num">Conv. %</th><th class="num">Counselled</th><th class="num">Not Interested</th><th class="num">No Answer</th><th class="num">Untouched</th><th class="num">Follow-ups</th><th class="num">Avg FU/Lead</th></tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot green"></span>Admissions by Counsellor</div>
+        <div class="chart-container tall"><canvas id="co-adm"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot amber"></span>Leads Assigned vs Conversions</div>
+        <div class="chart-container tall"><canvas id="co-compare"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  // Admissions bar
+  makeChart('co-adm',{
+    type:'bar',
+    data:{labels:admE.map(e=>e[0]),datasets:[{data:admE.map(e=>e[1]),backgroundColor:COLORS.green,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+
+  // Compare leads vs admissions
+  const topOwners = ownerE.slice(0,12);
+  makeChart('co-compare',{
+    type:'bar',
+    data:{labels:topOwners.map(e=>e[0]),datasets:[
+      {label:'Leads',data:topOwners.map(e=>e[1]),backgroundColor:COLORS.blue+'99',borderRadius:4,borderSkipped:false},
+      {label:'Admissions',data:topOwners.map(e=>D.admissionOwners[e[0]]||0),backgroundColor:COLORS.green,borderRadius:4,borderSkipped:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'#1a1e27'},stacked:false},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+}
+
+// ============ COURSES ============
+function renderCourses(){
+  const p = document.getElementById('panel-courses');
+  const courseE = Object.entries(D.courses).filter(([k])=>k!=='Course Not Available');
+  const admCE = Object.entries(D.admissionCourses).filter(([k])=>k!=='Course Not Available');
+  const maxC = Math.max(...courseE.map(e=>e[1]));
+
+  let barsHtml = courseE.map(([k,v],i)=>{
+    const w = (v/maxC*100).toFixed(1);
+    const adm = D.admissionCourses[k]||0;
+    return `<div class="bar-row"><div class="bar-label" title="${k}">${k.length>22?k.slice(0,22)+'...':k}</div><div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${PAL[i%PAL.length]}">${fmt(v)}</div></div><div class="bar-value">${adm>0?'<span class="badge badge-green">'+fmt(adm)+'</span>':'-'}</div></div>`;
+  }).join('');
+
+  p.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi blue"><div class="kpi-label">Programs Offered</div><div class="kpi-value">${D.uniqueCourses}</div><div class="kpi-sub">Active courses</div></div>
+      <div class="kpi green"><div class="kpi-label">Top Course (Leads)</div><div class="kpi-value" style="font-size:1.1rem">BSc. Aviation</div><div class="kpi-sub">2,920 leads</div></div>
+      <div class="kpi amber"><div class="kpi-label">Top Course (Admissions)</div><div class="kpi-value" style="font-size:1.1rem">BSc. Aviation</div><div class="kpi-sub">351 admissions</div></div>
+      <div class="kpi cyan"><div class="kpi-label">Unspecified Course</div><div class="kpi-value">${fmt(D.courses['Course Not Available'])}</div><div class="kpi-sub">${pct(D.courses['Course Not Available'],D.total)} of leads</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot blue"></span>All Courses — Leads & Admissions</div>
+        ${barsHtml}
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot green"></span>Admission Share by Course</div>
+        <div class="chart-container tall"><canvas id="cr-pie"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-title"><span class="dot amber"></span>Course Conversion Rate (Leads to Admissions)</div>
+      <div class="chart-container" style="height:350px"><canvas id="cr-conv"></canvas></div>
+    </div>
+  `;
+
+  // Admission pie
+  makeChart('cr-pie',{
+    type:'doughnut',
+    data:{labels:admCE.map(e=>e[0]),datasets:[{data:admCE.map(e=>e[1]),backgroundColor:PAL.slice(0,admCE.length),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'50%',plugins:{legend:{position:'right',labels:{font:{size:10},padding:6}}}}
+  });
+
+  // Conversion rate
+  const convData = courseE.filter(([k])=>D.admissionCourses[k]>0).map(([k,v])=>({name:k,rate:((D.admissionCourses[k]/v)*100)})).sort((a,b)=>b.rate-a.rate);
+  makeChart('cr-conv',{
+    type:'bar',
+    data:{labels:convData.map(e=>e.name),datasets:[{data:convData.map(e=>e.rate.toFixed(1)),backgroundColor:convData.map(e=>e.rate>15?COLORS.green:e.rate>8?COLORS.amber:COLORS.rose),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw+'%'}}},scales:{x:{grid:{color:'#1a1e27'},ticks:{callback:v=>v+'%'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+}
+
+// ============ COLLEGES ============
+function renderColleges(){
+  const p = document.getElementById('panel-colleges');
+  const colE = Object.entries(D.colleges);
+  const admColE = Object.entries(D.admissionColleges);
+
+  let tableRows = colE.map(([name,total])=>{
+    const adm = D.admissionColleges[name]||0;
+    const conv = total>0?((adm/total)*100).toFixed(1):'0.0';
+    const stages = D.collegeStages[name]||{};
+    const enrolled = (stages['2025 Enrolled']||0)+(stages['Admission Fee Paid']||0);
+    const cd = stages['Counselling Done']||0;
+    const ni = stages['Not Interested']||0;
+    const ut = stages['Untouched']||0;
+    const convBadge = parseFloat(conv)>=10?'badge-green':parseFloat(conv)>=3?'badge-amber':'badge-red';
+    return `<tr>
+      <td style="font-weight:600">${name}</td>
+      <td class="num">${fmt(total)}</td>
+      <td class="num">${pct(total,D.total)}</td>
+      <td class="num"><span class="badge badge-green">${fmt(adm)}</span></td>
+      <td class="num"><span class="badge ${convBadge}">${conv}%</span></td>
+      <td class="num">${fmt(cd)}</td>
+      <td class="num">${fmt(ni)}</td>
+      <td class="num">${fmt(ut)}</td>
+    </tr>`;
+  }).join('');
+
+  p.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi blue"><div class="kpi-label">Institutions</div><div class="kpi-value">${colE.length}</div><div class="kpi-sub">Partner colleges</div></div>
+      <div class="kpi green"><div class="kpi-label">Top College (Leads)</div><div class="kpi-value" style="font-size:1.1rem">Vels (Cockpit)</div><div class="kpi-sub">7,390 leads (63%)</div></div>
+      <div class="kpi amber"><div class="kpi-label">Top College (Admissions)</div><div class="kpi-value" style="font-size:1.1rem">Vels (Cockpit)</div><div class="kpi-sub">734 admissions</div></div>
+      <div class="kpi purple"><div class="kpi-label">Highest Conv. Rate</div><div class="kpi-value" style="font-size:1.1rem">Crescent University</div><div class="kpi-sub">20.2% conversion</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="dot blue"></span>College Performance Summary</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>College / Program</th><th class="num">Total Leads</th><th class="num">% Share</th><th class="num">Admissions</th><th class="num">Conv. %</th><th class="num">Counselled</th><th class="num">Not Interested</th><th class="num">Untouched</th></tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot green"></span>College-wise Lead Distribution</div>
+        <div class="chart-container tall"><canvas id="cl-leads"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot amber"></span>College-wise Admission Distribution</div>
+        <div class="chart-container tall"><canvas id="cl-adm"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  makeChart('cl-leads',{
+    type:'doughnut',
+    data:{labels:colE.map(e=>e[0]),datasets:[{data:colE.map(e=>e[1]),backgroundColor:PAL.slice(0,colE.length),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'50%',plugins:{legend:{position:'right',labels:{font:{size:10},padding:8}}}}
+  });
+
+  makeChart('cl-adm',{
+    type:'doughnut',
+    data:{labels:admColE.map(e=>e[0]),datasets:[{data:admColE.map(e=>e[1]),backgroundColor:PAL.slice(0,admColE.length),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'50%',plugins:{legend:{position:'right',labels:{font:{size:10},padding:8}}}}
+  });
+}
+
+// ============ ADMISSIONS ============
+function renderAdmissions(){
+  const p = document.getElementById('panel-admissions');
+  const admCE = Object.entries(D.admissionCourses).filter(([k])=>k!=='Course Not Available');
+  const admOE = Object.entries(D.admissionOwners);
+  const admColE = Object.entries(D.admissionColleges);
+  const fullyPaid = D.substages['Fully Paid']||0;
+  const partlyPaid = D.substages['Partly Paid']||0;
+
+  let courseTable = admCE.map(([name,count])=>{
+    return `<tr><td style="font-weight:600">${name}</td><td class="num">${fmt(count)}</td><td class="num">${pct(count,D.totalAdmissions)}</td><td class="num">${fmt(D.courses[name]||0)}</td><td class="num">${((count/(D.courses[name]||1))*100).toFixed(1)}%</td></tr>`;
+  }).join('');
+
+  p.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi green"><div class="kpi-label">Total Admissions</div><div class="kpi-value">${fmt(D.totalAdmissions)}</div><div class="kpi-sub">Enrolled + Fee Paid</div></div>
+      <div class="kpi blue"><div class="kpi-label">2025 Enrolled</div><div class="kpi-value">${fmt(D.stages['2025 Enrolled'])}</div><div class="kpi-sub">Fully enrolled students</div></div>
+      <div class="kpi amber"><div class="kpi-label">Fee Paid</div><div class="kpi-value">${fmt(D.stages['Admission Fee Paid'])}</div><div class="kpi-sub">Admission fee collected</div></div>
+      <div class="kpi cyan"><div class="kpi-label">Fully Paid</div><div class="kpi-value">${fmt(fullyPaid)}</div><div class="kpi-sub">Complete payments</div></div>
+      <div class="kpi purple"><div class="kpi-label">Partly Paid</div><div class="kpi-value">${fmt(partlyPaid)}</div><div class="kpi-sub">Partial payments</div></div>
+      <div class="kpi rose"><div class="kpi-label">Admission Months</div><div class="kpi-value">${D.admissionMonthsCount}</div><div class="kpi-sub">Months with conversions</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="dot green"></span>Admissions by Course — Detailed</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Course</th><th class="num">Admissions</th><th class="num">% of Total</th><th class="num">Total Leads</th><th class="num">Conv. Rate</th></tr></thead>
+          <tbody>${courseTable}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot blue"></span>Admissions by Counsellor</div>
+        <div class="chart-container tall"><canvas id="ad-owner"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot amber"></span>Admissions by College</div>
+        <div class="chart-container tall"><canvas id="ad-college"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-title"><span class="dot cyan"></span>Monthly Admission Trend</div>
+      <div class="chart-container"><canvas id="ad-trend"></canvas></div>
+    </div>
+  `;
+
+  makeChart('ad-owner',{
+    type:'bar',
+    data:{labels:admOE.map(e=>e[0]),datasets:[{data:admOE.map(e=>e[1]),backgroundColor:COLORS.green,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+
+  makeChart('ad-college',{
+    type:'bar',
+    data:{labels:admColE.map(e=>e[0]),datasets:[{data:admColE.map(e=>e[1]),backgroundColor:PAL.slice(0,admColE.length),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a1e27'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+
+  const months = Object.keys(D.monthlyAdmissions);
+  const monthLabels = months.map(m=>{const[mm,yy]=m.split('/');const mn=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mm)];return mn+" '"+yy.slice(2)});
+  makeChart('ad-trend',{
+    type:'bar',
+    data:{labels:monthLabels,datasets:[{data:months.map(m=>D.monthlyAdmissions[m]||0),backgroundColor:months.map(m=>parseInt(m.split('/')[1])>=2026?COLORS.green:COLORS.blue+'99'),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'#1a1e27'}}}}
+  });
+}
+
+// ============ TRENDS ============
+function renderTrends(){
+  const p = document.getElementById('panel-trends');
+  const months = Object.keys(D.monthlyLeads);
+  const monthLabels = months.map(m=>{const[mm,yy]=m.split('/');const mn=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mm)];return mn+" '"+yy.slice(2)});
+
+  // Split into 2025 vs 2026
+  const m2025 = months.filter(m=>m.includes('2025'));
+  const m2026 = months.filter(m=>m.includes('2026'));
+  const leads25 = m2025.reduce((s,m)=>s+(D.monthlyLeads[m]||0),0);
+  const leads26 = m2026.reduce((s,m)=>s+(D.monthlyLeads[m]||0),0);
+  const adm25 = m2025.reduce((s,m)=>s+(D.monthlyAdmissions[m]||0),0);
+  const adm26 = m2026.reduce((s,m)=>s+(D.monthlyAdmissions[m]||0),0);
+  const peakMonth = Object.entries(D.monthlyLeads).sort((a,b)=>b[1]-a[1])[0];
+  const peakLabel = (()=>{const[mm,yy]=peakMonth[0].split('/');const mn=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mm)];return mn+' '+yy})();
+
+  // Conversion rate per month
+  const convRates = months.map(m=>{
+    const l = D.monthlyLeads[m]||0;
+    const a = D.monthlyAdmissions[m]||0;
+    return l>0?((a/l)*100).toFixed(1):0;
+  });
+
+  let monthTable = months.map(m=>{
+    const[mm,yy]=m.split('/');
+    const mn=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mm)];
+    const l = D.monthlyLeads[m]||0;
+    const a = D.monthlyAdmissions[m]||0;
+    const cr = l>0?((a/l)*100).toFixed(1):'0.0';
+    return `<tr><td style="font-weight:600">${mn} ${yy}</td><td class="num">${fmt(l)}</td><td class="num">${fmt(a)}</td><td class="num"><span class="badge ${parseFloat(cr)>=10?'badge-green':parseFloat(cr)>=3?'badge-amber':'badge-red'}">${cr}%</span></td></tr>`;
+  }).join('');
+
+  p.innerHTML = `
+    <div class="kpi-strip">
+      <div class="kpi blue"><div class="kpi-label">2025 Leads</div><div class="kpi-value">${fmt(leads25)}</div><div class="kpi-sub">${m2025.length} active months</div></div>
+      <div class="kpi cyan"><div class="kpi-label">2026 Leads (YTD)</div><div class="kpi-value">${fmt(leads26)}</div><div class="kpi-sub">${m2026.length} months so far</div></div>
+      <div class="kpi green"><div class="kpi-label">2025 Admissions</div><div class="kpi-value">${fmt(adm25)}</div><div class="kpi-sub">${(adm25/leads25*100).toFixed(1)}% conversion</div></div>
+      <div class="kpi amber"><div class="kpi-label">2026 Admissions (YTD)</div><div class="kpi-value">${fmt(adm26)}</div><div class="kpi-sub">${(adm26/leads26*100).toFixed(1)}% conversion</div></div>
+      <div class="kpi purple"><div class="kpi-label">Peak Month</div><div class="kpi-value" style="font-size:1.1rem">${peakLabel}</div><div class="kpi-sub">${fmt(peakMonth[1])} leads</div></div>
+      <div class="kpi rose"><div class="kpi-label">Total Months Active</div><div class="kpi-value">${D.leadMonthsCount}</div><div class="kpi-sub">Data collection period</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="dot blue"></span>Leads vs Admissions — Monthly</div>
+      <div class="chart-container" style="height:320px"><canvas id="tr-main"></canvas></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot green"></span>Monthly Conversion Rate</div>
+        <div class="chart-container"><canvas id="tr-conv"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot amber"></span>Month-by-Month Breakdown</div>
+        <div class="tbl-wrap" style="max-height:320px">
+          <table>
+            <thead><tr><th>Month</th><th class="num">Leads</th><th class="num">Admissions</th><th class="num">Conv. %</th></tr></thead>
+            <tbody>${monthTable}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  makeChart('tr-main',{
+    type:'bar',
+    data:{labels:monthLabels,datasets:[
+      {type:'bar',label:'Leads',data:months.map(m=>D.monthlyLeads[m]||0),backgroundColor:COLORS.blue+'88',borderRadius:4,borderSkipped:false,order:2},
+      {type:'line',label:'Admissions',data:months.map(m=>D.monthlyAdmissions[m]||0),borderColor:COLORS.green,backgroundColor:COLORS.green+'30',fill:true,tension:.3,pointRadius:4,pointBackgroundColor:COLORS.green,order:1}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{display:false}},y:{grid:{color:'#1a1e27'}}}}
+  });
+
+  makeChart('tr-conv',{
+    type:'line',
+    data:{labels:monthLabels,datasets:[{label:'Conversion %',data:convRates,borderColor:COLORS.amber,backgroundColor:COLORS.amber+'20',fill:true,tension:.3,pointRadius:4,pointBackgroundColor:COLORS.amber}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'#1a1e27'},ticks:{callback:v=>v+'%'}}}}
+  });
+}
+
+// ============ INIT ============
+buildPanels();
+renderOverview();
+</script>
+</body>
+</html>
